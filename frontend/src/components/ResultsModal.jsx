@@ -108,7 +108,7 @@ function fireConfetti() {
 export default function ResultsModal({ result, challenge, onNext, onClose, onReReview, judging }) {
     const [showReviewNote, setShowReviewNote] = useState(false);
     const confettiFired = useRef(false);
-
+    console.log(result)
     const score = result?.score ?? 0;
     const passed = result?.passed;
     const strokeColor = score >= 70 ? '#22c55e' : score >= 40 ? '#eab308' : '#ef4444';

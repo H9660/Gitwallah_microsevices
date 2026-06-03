@@ -29,7 +29,6 @@ export function AuthProvider({ children }) {
             setLoading(false);
         }
 
-        console.log(user)
     }, []);
 
     const login = async (email, password) => {

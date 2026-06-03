@@ -1,9 +1,13 @@
 import { getOrGenerateChallenge } from "../utilities/challengeUtils.js";
-
+import { getWSData } from "../utilities/orchestrationUtil.js";
+import client from "../utilities/redisUtils.js";
 export const generateChallange = async (req, res) => {
   // Cleanup previous sandbox via app.locals state
 
-  const userId = "hussain"
+  const userId = req.userId;
+  const difficulty = req.query.difficulty || "";
+  const modelName = req.query.model || "gemini-2.5-flash";
+  const sessionId = req.query.sessionId || null;
   if (!userId) {
     res.status(400).json({
       success: false,
@@ -12,37 +16,61 @@ export const generateChallange = async (req, res) => {
     return;
   }
 
-  /*
-{
-  "title": "Challenge Title",
-  "difficulty": "${level}",
-  "description": "Clear description of what the user needs to do. Use backticks for git commands and filenames.",
-  "hints": ["Hint 1", "Hint 2", "Hint 3"],
-  "setupCommands": ["git init", "echo 'hello' > file.txt", "git add .", "git commit -m 'Initial commit'"],
-  "validationContext": "Detailed criteria for the judge: what files should exist, what the git log should show, what branches should exist, etc."
-}`
-  */
+  console.log(sessionId);
+  if (sessionId) {
+    try {
+      const redisKey = `sandbox:${sessionId}`;
+      const sessionData = await client.get(redisKey);
+      // console.log(sessionData);
+      const parsedSessionData = JSON.parse(sessionData)
+      if (
+        parsedSessionData &&
+        parsedSessionData.challenge &&
+        parsedSessionData.challenge.difficulty == difficulty
+      ) {
+        console.log("here");
+        const ORCHESTRATOR_HOST = process.env.ORCHESTRATOR_HOST || "localhost";
+        const ORCHESTRATOR_PORT = process.env.ORCHESTRATOR_PORT || 4005;
+        const wsUrl = `ws://${ORCHESTRATOR_HOST}:${ORCHESTRATOR_PORT}/orchestrator/ws/${sessionId}`;
+        const challenge = parsedSessionData.challenge;
+        res.status(200).json({
+          success: true,
+          wsUrl,
+          challenge,
+          sessionId,
+        });
+        return;
+      }
+    } catch (err) {
+      console.error("Failed to store sandbox in Redis:", err.message);
+    }
+  }
 
-  const difficulty = req.query.difficulty || "";
-  const modelName = req.query.model || "gemini-2.5-flash";
- 
   const result = await getOrGenerateChallenge(difficulty, modelName);
-  if (!result)
-    return res.status(404).json({ error: "No challenges available" });
+  if (!result) res.status(404).json({ error: "No challenges available" });
 
-  console.log(result)
-  console.log(
-    `  📝 Solo challenge (${result.source}): ${result.challenge.title} [${result.challenge.difficulty}]`,
-  );
-
-  res.status(200).json({
-    id: result.challenge.id,
-    title: result.challenge.title,
-    difficulty: result.challenge.difficulty,
-    description: result.challenge.description,
-    setupCommands: result.challenge.setupCommands,
-    hints: result.challenge.hints,
-    isAIGenerated: result.challenge.isAIGenerated,
-
-  });
+  let wsData = null;
+  try {
+    // call orchestrator to see if the
+    wsData = await getWSData(userId, result.challenge, sessionId);
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err.message,
+    });
+    return;
+  }
+  // get the wsurl and store wsurl and challenge into redis and set with an expiry
+  if (wsData && wsData.wsUrl) {
+    res.status(200).json({
+      challenge: result.challenge,
+      sessionId: wsData.sessionId,
+      wsUrl: wsData.wsUrl,
+    });
+  } else {
+    res.status(500).json({
+      sucess: false,
+      error: "Wsurl could not be generated.",
+    });
+  }
 };

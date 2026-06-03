@@ -12,14 +12,6 @@ import DuelPanel from "../components/DuelPanel";
 import GeneratingModal from "../components/GeneratingModal";
 import "./ChallengePage.css";
 
-const WS_HOST = import.meta.env.VITE_BACKEND_URL;
-const WS_PORT = import.meta.env.VITE_BACKEND_PORT || "3000";
-const WS_URL = import.meta.env.DEV
-  ? `ws://${location.hostname}:${WS_PORT}`
-  : WS_HOST
-    ? `${location.protocol === "https:" ? "wss" : "ws"}://${WS_HOST}:${WS_PORT}`
-    : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
-
 function formatTime(ms) {
   const totalSeconds = Math.floor(ms / 1000);
   const m = Math.floor(totalSeconds / 60)
@@ -100,10 +92,12 @@ export default function ChallengePage() {
   const toast = useToast();
   const {
     challenge,
+    wsUrl,
     generating,
     fetchChallenge: fetchContextChallenge,
     clearChallenge,
     elapsed,
+    sessionId,
     stopTimer,
   } = useChallengeSetup();
 
@@ -126,7 +120,7 @@ export default function ChallengePage() {
   const termRef = useRef(null);
   const wsRef = useRef(null);
   const userRef = useRef(user);
-
+  const sessionIDRef = useRef(sessionId);
   // Refs for keyboard shortcut handlers (avoid stale closures)
   const judgingRef = useRef(judging);
   const generatingRef = useRef(generating);
@@ -149,6 +143,36 @@ export default function ChallengePage() {
   useEffect(() => {
     userRef.current = user;
   }, [user]);
+  useEffect(() => {
+    if (!sessionId) return;
+    sessionIDRef.current = sessionId;
+  }, [sessionId]);
+  useEffect(() => {
+    if (!wsUrl) return; // Wait for wsUrl to be available
+
+    // Connect WebSocket
+    const connectWs = () => {
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+      ws.onmessage = (msg) => {
+        const data = JSON.parse(msg.data);
+
+        console.log("data is ", data);
+        if (data.type === "output") {
+          termRef.current.write(data.data);
+        }
+      };
+      ws.onopen = () => {
+        setTerminalActive(true);
+        handleResize(); // this makes sure that the backend knows our terminal size on initial connection, in case it changed since last connection
+      };
+      ws.onclose = () => {
+        setTerminalActive(false);
+        setTimeout(connectWs, 2000);
+      };
+    };
+    connectWs();
+  }, [wsUrl]);
 
   // Initialize Terminal exactly once
   useEffect(() => {
@@ -224,34 +248,6 @@ export default function ChallengePage() {
     };
     window.addEventListener("resize", handleResize);
 
-    // Connect WebSocket
-    const connectWs = () => {
-      const ws = new WebSocket(WS_URL);
-      wsRef.current = ws;
-      ws.onmessage = (msg) => {
-        const data = JSON.parse(msg.data);
-
-        console.log("data is ", data);
-        if (data.type === "output") {
-          termRef.current.write(data.data);
-        }
-      };
-      ws.onopen = () => {
-        setTerminalActive(true);
-        const payload = { type: "solo-init" };
-        if (userRef.current?._id) {
-          payload.userId = userRef.current._id;
-        }
-        ws.send(JSON.stringify(payload));
-        handleResize(); // this makes sure that the backend knows our terminal size on initial connection, in case it changed since last connection
-      };
-      ws.onclose = () => {
-        setTerminalActive(false);
-        setTimeout(connectWs, 2000);
-      };
-    };
-    connectWs();
-
     return () => {
       window.removeEventListener("resize", handleResize);
       term.dispose();
@@ -315,12 +311,17 @@ export default function ChallengePage() {
   }, [challenge]);
 
   const handleFetchChallenge = useCallback(async () => {
+    console.log(userRef.current);
     if (!userRef.current || !userRef.current?._id) {
       toast.error("Please login to play!");
       return;
     }
     termRef.current?.clear();
-    const success = await fetchContextChallenge(difficulty, model);
+    const success = await fetchContextChallenge(
+      difficulty,
+      model,
+      sessionIDRef.current,
+    );
     if (
       success &&
       wsRef.current?.readyState === WebSocket.OPEN &&
@@ -345,7 +346,16 @@ export default function ChallengePage() {
     setJudging(true);
     stopTimer();
     try {
-      const res = await api.post("/challenge/judge", { model, elapsed });
+      const sessionId = sessionIDRef.current;
+      if (!sessionId) {
+        toast.error("Server session expired. Please refresh");
+        return;
+      }
+      const res = await api.post("/judge", {
+        model,
+        elapsed,
+        sessionId,
+      });
       setResult({ ...res.data, timeMs: elapsed });
     } catch (err) {
       console.error(err);

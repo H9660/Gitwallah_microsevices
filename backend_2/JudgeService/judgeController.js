@@ -1,9 +1,7 @@
 import User from "../models/User.js";
 import ChallengeResult from "../models/ChallengeResult.js";
 import { judgeRepo } from "../utilities/gitUtils.js";
-import {
-  getOrGenerateChallenge,
-} from "../utilities/challengeUtils.js";
+import { getOrGenerateChallenge } from "../utilities/challengeUtils.js";
 import client from "../utilities/redisUtils.js";
 export const judgeSolution = async (req, res) => {
   // Access solo state from app.locals (set by server.js)
@@ -73,7 +71,7 @@ export const judgeSolution = async (req, res) => {
       }
     }
 
-    res.json(json);
+    res.status(200).send(json);
   } catch (e) {
     console.error("LLM judge error:", e.message);
     res.status(500).json({ error: `LLM error: ${e.message}` });
@@ -127,7 +125,7 @@ export const generateChallange = async (req, res) => {
     challenge: {
       id: "challenge-123",
       title: "Two Sum",
-      difficulty: 'Beginnerl',
+      difficulty: "Beginnerl",
       description:
         "Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target.",
       hints: ["Try using a hash map", "Check complement values"],
@@ -186,7 +184,7 @@ export const generateChallange = async (req, res) => {
   res.status(200).json({
     id: "challenge-123",
     title: "Two Sum",
-    difficulty: 'Beginner',
+    difficulty: "Beginner",
     description:
       "Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target.",
     hints: ["Try using a hash map", "Check complement values"],

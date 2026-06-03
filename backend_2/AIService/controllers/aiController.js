@@ -71,12 +71,11 @@ export const generateChallengeWithAI = async (req, res) => {
 };
 
 export const judgeSolution = async (req, res) => {
-  const { challenge, parsedTerminalHistory, modelName, repostate } = req.body;
+  const { challenge, terminalHistory, modelName } = req.body;
   const prompt = getJudgePrompt(
     challenge,
-    parsedTerminalHistory,
+    terminalHistory,
     modelName,
-    repostate,
   );
   try {
     let text;
@@ -93,7 +92,8 @@ export const judgeSolution = async (req, res) => {
       return;
     }
 
-    return parseGeminiJSON(text);
+    const parsedResult = parseGeminiJSON(text);
+    return res.status(200).json(parsedResult);
   } catch (e) {
     return {
       passed: false,

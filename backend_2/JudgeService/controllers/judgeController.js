@@ -6,14 +6,27 @@ import client from "../utilities/redisUtils.js";
 
 export const judgeSolution = async (req, res) => {
   // Access solo state from app.locals (set by server.js)
-  const userId = "hussain"
+  const userId = req.userId;
   const modelName = req.body.model || "gemini-2.5-flash";
   const timeMs = req.body.elapsed || 0;
-  const solokey = `${userId}::solo`;
-  const soloSandbox = await client.get(solokey);
-  const parsedSoloSandBox = JSON.parse(soloSandbox);
+  const sessionId = req.body.sessionId;
+  const sandboxKey = `sandbox:${sessionId}`;
+  const historyKey = `${sandboxKey}:output`;
+  console.log(sandboxKey);
+  console.log(historyKey);
 
-  if (!parsedSoloSandBox || !parsedSoloSandBox.challenge) {
+  const [sandboxRaw, historyRaw] = await Promise.all([
+    client.get(sandboxKey),
+    client.get(historyKey),
+  ]);
+
+  const sandbox = sandboxRaw ? JSON.parse(sandboxRaw) : null;
+  const history = historyRaw ? JSON.parse(historyRaw) : null;
+
+  console.log(sandbox);
+  console.log(history);
+
+  if (!sandbox || !sandbox.challenge || !history || !history.data) {
     res.status(500).json({
       success: false,
       error: "Error getting challenge details.",
@@ -21,98 +34,18 @@ export const judgeSolution = async (req, res) => {
     return;
   }
 
-  const parsedTerminalHistory = parsedSoloSandBox.terminalHistory;
-  const challengeDir = parsedSoloSandBox.challengeDir;
-
-  const repoState = `
-GIT LOG:
-* a1b2c3d Add websocket terminal support
-* e4f5g6h Fix Redis sandbox persistence
-* i7j8k9l Add challenge execution service
-* m0n1o2p Initial commit
-
-GIT STATUS:
-On branch main
-Your branch is up to date with 'origin/main'.
-
-Changes not staged for commit:
-  modified: server.js
-  modified: routes/challengeRoutes.js
-
-Untracked files:
-  services/sandboxService.js
-
-no changes added to commit
-
-BRANCHES:
-* main
-  feature/websocket-terminal
-  feature/redis-persistence
-  remotes/origin/main
-
-TAGS:
-v1.0.0
-v1.1.0
-
-STASH:
-stash@{0}: WIP on feature/websocket-terminal
-
-FILES:
-./server.js
-./routes/challengeRoutes.js
-./services/gitService.js
-./services/sandboxService.js
-./config/db.js
-./package.json
-
-FILE CONTENTS:
-
---- server.js ---
-import express from "express";
-import cors from "cors";
-
-const app = express();
-app.use(cors());
-app.listen(3001);
-
---- routes/challengeRoutes.js ---
-import express from "express";
-const router = express.Router();
-
-router.post("/run", async (req, res) => {
-  res.json({ success: true });
-});
-
-export default router;
-
---- services/gitService.js ---
-export const getRepoState = async () => {
-  return "Mock repo state";
-};
-
---- package.json ---
-{
-  "name": "ai-service",
-  "type": "module",
-  "scripts": {
-    "start": "node server.js"
-  }
-}
-`;
   // const repoState = await getRepoState();
   try {
     const json = await judgeChallenge(
-      parsedSoloSandBox.challenge,
-      parsedTerminalHistory,
+      sandbox.challenge,
+      history.data,
       modelName,
-      repostate,
     );
-
-    const parsedChallenge = parsedSoloSandBox.challenge;
+  
     // Save score if logged in
+    const parsedChallenge = sandbox.challenge
     if (req.userId && json.passed !== undefined) {
       const user = await User.findById(req.userId);
-      console.log(user);
       if (user) {
         const passed = json.passed && json.score >= 70;
         await ChallengeResult.create({

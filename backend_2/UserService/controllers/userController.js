@@ -37,10 +37,11 @@ export const loginUser = async (req, res) => {
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({ error: "Invalid credentials" });
     }
+    console.log("Hussain")
     const token = generateToken(user._id);
     res.status(200).json({
       token,
-      user: { id: user._id, username: user.username, email, stats: user.stats },
+      user: { _id: user._id, username: user.username, email, stats: user.stats },
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

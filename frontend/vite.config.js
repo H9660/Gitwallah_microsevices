@@ -6,8 +6,11 @@ export default defineConfig({
   server: {
     host: true,
     proxy: {
-      '/api': 'http://localhost:3000',
-      '/ws': { target: 'ws://localhost:3000', ws: true },
+      '/api': 'http://localhost:4000',
+      '/orchestrator': {
+        target: 'http://localhost:4005',
+        ws: true
+      }
     }
   },
   build: {

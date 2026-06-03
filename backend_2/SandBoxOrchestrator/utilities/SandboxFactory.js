@@ -18,7 +18,7 @@ import fs from "fs";
 import path from "path";
 import pty from "node-pty";
 import { execSync } from "child_process";
-import * as docker from "../docker-helpers.js";
+import * as docker from "./docker-helpers.js";
 
 // ── Sandbox object shape ─────────────────────────────────
 // {
@@ -141,10 +141,11 @@ class SandboxFactory {
     const base = path.join(os.tmpdir(), "git-challenges");
     fs.mkdirSync(base, { recursive: true });
     const challengeDir = fs.mkdtempSync(path.join(base, "ch-"));
-
+    const sessionId = crypto.randomUUID()
     return {
       containerId: null,
       ptyProcess: null,
+      sessionId,
       challengeDir,
       terminalHistory: "",
     };
@@ -213,7 +214,7 @@ class SandboxFactory {
       return docker.spawnContainerPty(containerId);
     }
     // Local fallback (development only — no sandbox!)
-
+   
     const shell = os.platform() === "win32" ? "cmd.exe" : "bash";
     return pty.spawn(shell, [], {
       name: "xterm-256color",

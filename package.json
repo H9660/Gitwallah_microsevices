@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "concurrently": "^10.0.3"
+  },
+  "scripts": {
+    "dev": "concurrently -n AI,API,CHALLENGE,JUDGE,SANDBOX,USER \"cd backend_2/AIService && npm run dev\" \"cd backend_2/APIGateway && npm run dev\" \"cd backend_2/ChallengeService && npm run dev\" \"cd backend_2/JudgeService && npm run dev\" \"cd backend_2/SandBoxOrchestrator && npm run dev\" \"cd backend_2/UserService && npm run dev\""
+  }
+}

@@ -1,9 +1,7 @@
 export async function judgeChallenge(
   challenge,
-  challengeDir,
-  parsedTerminalHistory,
+  terminalHistory,
   modelName,
-  repostate
 ) {
   const AI_URL = process.env.AI_SERVICE_URL || "http://localhost:4004";
   const url = `${AI_URL.replace(/\/$/, "")}/api/ai/judge`;
@@ -11,7 +9,7 @@ export async function judgeChallenge(
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ challenge, parsedTerminalHistory, modelName, repostate}),
+      body: JSON.stringify({ challenge, terminalHistory, modelName}),
     });
 
     if (!res.ok) {

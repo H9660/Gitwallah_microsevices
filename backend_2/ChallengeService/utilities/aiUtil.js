@@ -1,6 +1,7 @@
 export async function generateChallengeWithAI(difficulty, modelName) {
   const AI_URL = process.env.AI_SERVICE_URL || 'http://localhost:4004';
   const url = `${AI_URL.replace(/\/$/, '')}/api/ai/generate`;
+  console.log(url)
   try {
     console.log(difficulty)
     const res = await fetch(url, {
@@ -11,6 +12,7 @@ export async function generateChallengeWithAI(difficulty, modelName) {
 
     if (!res.ok) {
       console.error('AI service responded with status', res.status);
+      console.log(res.body)
       return null;
     }
 

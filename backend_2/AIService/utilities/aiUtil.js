@@ -74,17 +74,13 @@ Respond in this EXACT JSON format (no markdown, no code blocks, just raw JSON):
 
 export const getJudgePrompt = (
   challenge,
-  history,
-  repostate,
+  history
 ) => {
   const prompt = `You are a Git challenge judge. Evaluate whether the user successfully completed the challenge.
 
   CHALLENGE: ${challenge.title}
   DESCRIPTION: ${challenge.description}
   VALIDATION CRITERIA: ${challenge.validationContext}
-
-  CURRENT REPOSITORY STATE:
-  ${repoState}
 
   TERMINAL HISTORY (user's commands):
   ${(history || "").slice(-10000)}
